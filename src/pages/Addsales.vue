@@ -2,7 +2,9 @@
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue';
 import api from '@/lib/api';
 import toast from '@tsirosgeorge/toastnotification';
-import { CircleCheck, BadgeDollarSign, Trash2, Plus, X } from 'lucide-vue-next';
+import { CircleCheck, BadgeDollarSign, Trash2, Plus, X, Printer } from 'lucide-vue-next';
+import { printReceipt } from '@/lib/printReceipt';
+
 
 // ====================================================================
 // STATE
@@ -24,6 +26,9 @@ const saleItems = ref([]);          // the cart (loaded from the database)
 const selectedCustomer = ref('');
 const amountPaid = ref('');
 const payDate = ref(formatLocalDate(new Date()));
+const user = ref({name:'', pharmacy_name:''});
+const savingAction = ref('');//for the print option 
+
 
 const form = reactive({
     medicine: '',
@@ -48,6 +53,7 @@ async function load(url, target, label) {
 const fetchSystemStock = () => load('/stock-levels', systemStock, 'stock levels');
 const fetchCartItems = () => load('/cart-items', saleItems, 'cart items');
 
+
 onMounted(async () => {
     loading.value = true;
     await Promise.all([
@@ -56,6 +62,7 @@ onMounted(async () => {
         load('/units', units, 'product units'),
         load('/categories', categories, 'product categories'),
         load('/paymentOptions', paymentOptions, 'payment options'),
+        load('/user',user,'user'),
         fetchSystemStock(),
         fetchCartItems(),
     ]);
@@ -372,32 +379,82 @@ const balance = computed(() =>
     Math.max(cartTotal.value - Number(amountPaid.value || 0), 0)
 );
 
-async function completeSale() {
+// async function completeSale() {
+//     if (!saleItems.value.length) return toast.error('Cart is empty');
+
+//     saving.value = true;
+//     try {
+//         // the server builds the sale from the cart rows it already has
+//         await api.post('/cart-items/submit', {
+//             customer_id: selectedCustomer.value || null,
+//             amount_paid: Number(amountPaid.value || 0),
+//             pay_date: payDate.value,
+//             payment_option:selectedPaymentOption.value,
+//         });
+//         toast.success('Sale completed');
+
+//         // reset the screen only. Do NOT call clearCart(): that would give the sold stock back
+//         amountPaid.value = '';
+//         selectedCustomer.value = '';
+//         useCustomer.value = false;
+//         payDate.value = formatLocalDate(new Date());
+//         selectedPaymentOption.value= '';
+//         await Promise.all([fetchCartItems(), fetchSystemStock()]);
+//     } catch (error) {
+//         console.error('Failed to complete sale', error);
+//         toast.error(error.response?.data?.message || 'Failed to complete sale');
+//     } finally {
+//         saving.value = false;
+//     }
+// }
+
+async function completeSale(print = false) {
     if (!saleItems.value.length) return toast.error('Cart is empty');
 
+    // 1. SNAPSHOT: copy what the receipt needs BEFORE the cart is emptied and the fields are reset
+    const receipt = {
+        shopName: user.value.pharmacy_name,
+        printedBy: user.value.name,
+        items: saleItems.value.map((i) => ({
+            name: i.medicine_name,
+            quantity: i.quantity,
+            unit: i.unit_name,
+            total: Number(i.unit_price) * Number(i.quantity),
+        })),
+        total: cartTotal.value,
+        paid: Number(amountPaid.value || 0),
+        balance: balance.value,
+    };
+
     saving.value = true;
+    savingAction.value = print ? 'print' : 'exit';
+
     try {
-        // the server builds the sale from the cart rows it already has
+        // 2. SAVE: the server builds the sale from the cart rows it already has
         await api.post('/cart-items/submit', {
             customer_id: selectedCustomer.value || null,
             amount_paid: Number(amountPaid.value || 0),
             pay_date: payDate.value,
-            payment_option:String(selectedPaymentOption.value),
+            payment_option: selectedPaymentOption.value,
         });
         toast.success('Sale completed');
 
-        // reset the screen only. Do NOT call clearCart(): that would give the sold stock back
+        // 3. RESET the screen only. Do NOT call clearCart(): that would give the sold stock back
         amountPaid.value = '';
         selectedCustomer.value = '';
         useCustomer.value = false;
         payDate.value = formatLocalDate(new Date());
-        selectedPaymentOption.value= '';
+        selectedPaymentOption.value = '';
         await Promise.all([fetchCartItems(), fetchSystemStock()]);
+
+        // 4. PRINT: only after the server confirmed the sale
+        if (print) printReceipt(receipt);
     } catch (error) {
         console.error('Failed to complete sale', error);
         toast.error(error.response?.data?.message || 'Failed to complete sale');
     } finally {
         saving.value = false;
+        savingAction.value = '';
     }
 }
 
@@ -643,7 +700,7 @@ const today = computed(() => formatLocalDate(new Date()));
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                                 <div>
                                     <div class="mb-1 flex items-center gap-2">
                                         <button v-if="useCustomer" type="button" @click="showCustomerForm = true"
@@ -666,34 +723,40 @@ const today = computed(() => formatLocalDate(new Date()));
                                     </div>
                                 </div>
 
-                                <!-- <div>
+                                <div>
                                     <label for="amount-paid" class="mb-1 block text-xs font-medium text-black">Amount Paid</label>
                                     <input id="amount-paid" type="number" min="0" v-model.number="amountPaid"
                                            class="w-full rounded-sm border border-gray-200 p-2 text-xs">
-                                </div> -->
+                                </div>
 
-                                <!-- <div>
+                                <div>
                                     <label for="payment-option" class="mb-1 block text-xs font-medium text-black">Payment Option</label>
                                     <select id="payment-option" v-model="selectedPaymentOption" required
                                             class="w-full rounded-sm border border-gray-200 p-2 text-xs">
                                         <option disabled value="">Select Option</option>
-                                        <option v-for="pay in paymentOptions" :key="pay.id" :value="pay.id">
+                                        <option v-for="pay in paymentOptions" :key="pay.id" :value="pay.name">
                                             {{ pay.name }}
                                         </option>
                                     </select>
-                                </div> -->
-                                
-                            <div>
-                                <label for="pay-date" class="mb-1 block text-xs font-medium text-black">Pay Date</label>
-                                <input id="pay-date" type="date" v-model="payDate" :min="today"
-                                       class="w-full rounded-sm border border-gray-200 p-2.5 text-xs">
-                            </div>
+                                </div>
+
+                                <div>
+                                    <label for="pay-date" class="mb-1 block text-xs font-medium text-black">Pay Date</label>
+                                    <input id="pay-date" type="date" v-model="payDate" :min="today"
+                                           class="w-full rounded-sm border border-gray-200 p-2.5 text-xs">
+                                </div>
                             </div>
 
-                            <button type="button" @click="completeSale" :disabled="saving"
-                                    class="w-full bg-green-600 hover:bg-green-700 rounded-sm px-4 py-2 text-white text-sm font-medium disabled:opacity-50">
-                                {{ saving ? 'Saving...' : 'Submit & Exit' }}
-                            </button>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" @click="completeSale(false)" :disabled="saving"
+                                        class="flex items-center justify-center gap-2 w-full bg-green-600 hover:bg-green-700 rounded-sm px-4 py-2 text-white text-sm font-medium cursor-pointer uppercase disabled:opacity-50">
+                                  <CircleCheck class="w-4 h-4"/>  {{ saving ? 'Saving...' : 'Submit & Exit' }}
+                                </button>
+                                <button type="button" @click="completeSale(true)" :disabled="saving"
+                                    class=" flex items-center justify-center gap-2 w-full bg-[#0b0b45] hover:bg-green-7-- rounded-sm px-4 py-2 text-white text-sm font-medium cursor-pointer uppercase">
+                                   <Printer class="w-4 h-4"/> {{ savingAction === 'print' ? 'Saving...':'Submit & Print' }}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -722,7 +785,7 @@ const today = computed(() => formatLocalDate(new Date()));
                     <div class="grid grid-cols-1 p-2">
                         <div>
                             <label for="customer-email" class="block text-xs font-medium text-gray-700 mb-1">Email</label>
-                            <input id="customer-email" type="email" v-model="customerForm.email"  placeholder="example@gmail.com"
+                            <input id="customer-email" type="email" v-model="customerForm.email" required placeholder="example@gmail.com"
                                    class="w-full px-4 py-2 border border-gray-200 placeholder:text-xs rounded-sm">
                         </div>
                     </div>
@@ -734,7 +797,7 @@ const today = computed(() => formatLocalDate(new Date()));
                         </div>
                         <div>
                             <label for="customer-location" class="block text-xs font-medium text-gray-700 mb-1">Location</label>
-                            <input id="customer-location" type="text" v-model="customerForm.location"  placeholder="Kampala"
+                            <input id="customer-location" type="text" v-model="customerForm.location" required placeholder="Kampala"
                                    class="px-4 py-2 border border-gray-200 w-full placeholder:text-xs rounded-sm">
                         </div>
                     </div>
