@@ -12,6 +12,7 @@ const searchQuery=ref('');
 const stockItems = ref([]);
 const loading = ref(false);
 
+
 //pagination state
 const currentPage=ref(1);
 const pageSize=ref(10);
@@ -79,6 +80,44 @@ function nextPage(){
 function prevPage(){
     goToPage(currentPage.value - 1);
 }
+//base quantities 
+const UnitNameById = (id) =>{
+    units.value.find((unit)=>Number(unit.id) === Number(id))?.unit_name ?? '';
+}
+
+//prdouct and the batch number
+const medicineOf = (item)=>{
+    stockItems.value.find((med)=>sameName(med.name, item.medicine_name)) || null;
+}
+
+//how many small units are in a base unit
+function factorOf(item){
+    const med  = medicineOf(item);
+    if (!med) return 1;
+
+    //receieved in the products own units
+    if(sameName(item.unit_name, med.unit_name)){
+        return 1;
+    }
+    //received in bigger units and we show how many small units are in a base unit
+    const row = (med.unit_details || []).find((unit)=>sameName(UnitNameById(unit.id), item.unit_name));
+    return row? Number(row.quantity) || 1:1;
+}
+
+const baseUnitName = (item)=>{
+    medicineOf(item)?.unit_name ?? '';
+}
+
+// RECEIVED BASE = quantity received x factor (50 Box x 10 = 500). Never changes.
+function receivedBase(item) {
+  const saved = Number(item.received_base_quantity)
+  if (saved > 0) return saved                        // saved on the server when stock was added
+  return Number(item.quantity) * factorOf(item)    // otherwise worked out here
+}
+
+// REMAINING BASE = what the server still has. Every sale reduces this number.
+const remainingBase = (item) => Number(item.base_quantity ?? 0)
+
 
 </script>
 <template>
@@ -144,8 +183,8 @@ function prevPage(){
                                 <td class="px-3 py-2  text-center">{{(currentPage -1 )*pageSize+ index + 1 }}</td>
                                 <td class="px-3 py-2 text-center">{{ item.name ?? item.medicine_name ?? item.medicine }}</td>
                                 <td class="px-3 py-2 text-center">{{ item.unit_name }}</td>
-                                <td class="px-3 py-2 text-center">{{ item.quantity }}</td>
-                                <td class="px-3 py-2 text-center">{{ item.remaining_quantity }}</td>
+                                <td class="px-3 py-2 text-center">{{ item.quantity }} </td>
+                                <td class="px-3 py-2 text-center">{{ remainingBase(item) }}</td>
                             </tr>
                         </tbody>
                     </table>
