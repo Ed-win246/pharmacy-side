@@ -10,9 +10,7 @@ import { usePurchaseStore } from '@/stores/purchaseStore';
 const store = usePurchaseStore();
 const { purchases, paymentOptions, paying, loading, details } = storeToRefs(store);
 
-//const purchases = ref([]);
-//const loading = ref(false);
-//const paying = ref(false);
+
 const loggedUser = ref(null);
 
 const showPayModal = ref(false);
