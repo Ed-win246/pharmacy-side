@@ -16,7 +16,9 @@ const medicines = ref([]);
 const units = ref([]);
 const categories = ref([]);
 const customers = ref([]);
-const systemStock = ref([]);        // the batch rows (stock levels)
+const systemStock = ref([]);  
+const paymentOptions =  ref([]);  
+const selectedPaymentOption = ref('');    // the batch rows (stock levels)
 
 const saleItems = ref([]);          // the cart (loaded from the database)
 const selectedCustomer = ref('');
@@ -53,16 +55,17 @@ onMounted(async () => {
         load('/customers', customers, 'customers'),
         load('/units', units, 'product units'),
         load('/categories', categories, 'product categories'),
+        load('/paymentOptions', paymentOptions, 'payment options'),
         fetchSystemStock(),
         fetchCartItems(),
     ]);
     loading.value = false;
 });
 
-// when you come back to this tab (for example after activating a batch), reload the stock
-const refreshStock = () => { if (!document.hidden) fetchSystemStock(); };
-onMounted(() => document.addEventListener('visibilitychange', refreshStock));
-onUnmounted(() => document.removeEventListener('visibilitychange', refreshStock));
+// // when you come back to this tab (for example after activating a batch), reload the stock
+// const refreshStock = () => { if (!document.hidden) fetchSystemStock(); };
+// onMounted(() => document.addEventListener('visibilitychange', refreshStock));
+// onUnmounted(() => document.removeEventListener('visibilitychange', refreshStock));
 
 // ====================================================================
 // SELECTED PRODUCT + UNITS
@@ -375,10 +378,11 @@ async function completeSale() {
     saving.value = true;
     try {
         // the server builds the sale from the cart rows it already has
-        await api.post('/sales', {
+        await api.post('/cart-items/submit', {
             customer_id: selectedCustomer.value || null,
             amount_paid: Number(amountPaid.value || 0),
             pay_date: payDate.value,
+            payment_option:String(selectedPaymentOption.value),
         });
         toast.success('Sale completed');
 
@@ -387,6 +391,7 @@ async function completeSale() {
         selectedCustomer.value = '';
         useCustomer.value = false;
         payDate.value = formatLocalDate(new Date());
+        selectedPaymentOption.value= '';
         await Promise.all([fetchCartItems(), fetchSystemStock()]);
     } catch (error) {
         console.error('Failed to complete sale', error);
@@ -481,28 +486,28 @@ const today = computed(() => formatLocalDate(new Date()));
 
                     <form @submit.prevent="addItemToCart" class="space-y-4">
                         <div class="flex items-center justify-center gap-6 border-b border-gray-200 pb-4">
-                            <label for="product" class="flex items-center gap-2 text-xs">
-                                <input type="radio" id="product" name="saleBy" value="product" class="cursor-pointer" v-model="saleBy">
+                            <label for="sale-by-product" class="flex items-center gap-2 text-xs">
+                                <input type="radio" id="sale-by-product" name="saleBy" value="product" class="cursor-pointer" v-model="saleBy">
                                 Product
                             </label>
-                            <label for="bar_code" class="flex items-center gap-2 text-xs">
-                                <input type="radio" id="bar_code" name="saleBy" value="bar_code" class="cursor-pointer" v-model="saleBy">
+                            <label for="sale-by-barcode" class="flex items-center gap-2 text-xs">
+                                <input type="radio" id="sale-by-barcode" name="saleBy" value="bar_code" class="cursor-pointer" v-model="saleBy">
                                 Bar code
                             </label>
                         </div>
 
                         <div class="space-y-3" v-if="saleBy === 'product'">
                             <div>
-                                <label class="block font-medium text-xs mb-1 text-gray-500">Product</label>
-                                <select v-model="form.medicine"
+                                <label for="product-select" class="block font-medium text-xs mb-1 text-gray-500">Product</label>
+                                <select id="product-select" v-model="form.medicine"
                                         @change="form.unit_name = ''; form.unit_price = ''; form.quantity = ''"
                                         class="border border-gray-200 rounded-sm w-full p-2 text-xs">
                                     <option value="">Select option</option>
                                     <option v-for="med in medicines" :key="med.id" :value="med.name">{{ med.name }}</option>
                                 </select>
 
-                                <label class="block font-medium text-xs mb-1 text-gray-500 mt-2">Unit</label>
-                                <select v-model="form.unit_name" class="border border-gray-200 rounded-sm w-full p-2 text-xs">
+                                <label for="unit-select" class="block font-medium text-xs mb-1 text-gray-500 mt-2">Unit</label>
+                                <select id="unit-select" v-model="form.unit_name" class="border border-gray-200 rounded-sm w-full p-2 text-xs">
                                     <option value="">Select option</option>
                                     <option v-for="unitName in availableUnits" :key="unitName" :value="unitName">{{ unitName }}</option>
                                 </select>
@@ -550,16 +555,16 @@ const today = computed(() => formatLocalDate(new Date()));
                         <!-- bar code branch (placeholder until the barcode lookup is built) -->
                         <div v-else class="space-y-3">
                             <div>
-                                <label class="block text-xs font-medium mb-1 text-gray-500">Product</label>
-                                <select v-model="form.medicine"
+                                <label for="barcode-product-select" class="block text-xs font-medium mb-1 text-gray-500">Product</label>
+                                <select id="barcode-product-select" v-model="form.medicine"
                                         @change="form.unit_name = ''; form.unit_price = ''; form.quantity = ''"
                                         class="border border-gray-200 rounded-sm w-full p-2 text-xs">
                                     <option value="">Select Option</option>
                                     <option v-for="med in medicines" :key="med.id" :value="med.name">{{ med.name }}</option>
                                 </select>
 
-                                <label class="block mb-1 text-xs font-medium text-gray-500 mt-2">Unit</label>
-                                <select v-model="form.unit_name" class="border border-gray-200 rounded-sm p-2 w-full text-xs">
+                                <label for="barcode-unit-select" class="block mb-1 text-xs font-medium text-gray-500 mt-2">Unit</label>
+                                <select id="barcode-unit-select" v-model="form.unit_name" class="border border-gray-200 rounded-sm p-2 w-full text-xs">
                                     <option value="">Select unit</option>
                                     <option v-for="unitName in availableUnits" :key="unitName" :value="unitName">{{ unitName }}</option>
                                 </select>
@@ -638,7 +643,7 @@ const today = computed(() => formatLocalDate(new Date()));
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-2 gap-3">
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
                                     <div class="mb-1 flex items-center gap-2">
                                         <button v-if="useCustomer" type="button" @click="showCustomerForm = true"
@@ -647,7 +652,7 @@ const today = computed(() => formatLocalDate(new Date()));
                                         </button>
                                         <label class="flex cursor-pointer items-center gap-2 text-sm text-black">
                                             Known customer
-                                            <input type="checkbox" v-model="useCustomer" class="cursor-pointer">
+                                            <input id="known-customer" type="checkbox" v-model="useCustomer" class="cursor-pointer">
                                         </label>
                                     </div>
 
@@ -661,11 +666,28 @@ const today = computed(() => formatLocalDate(new Date()));
                                     </div>
                                 </div>
 
-                                <div>
-                                    <label class="block font-medium text-xs mb-1 text-black">Pay Date</label>
-                                    <input type="date" v-model="payDate" :min="today"
-                                           class="border border-gray-200 rounded-sm w-full p-2.5 text-xs">
-                                </div>
+                                <!-- <div>
+                                    <label for="amount-paid" class="mb-1 block text-xs font-medium text-black">Amount Paid</label>
+                                    <input id="amount-paid" type="number" min="0" v-model.number="amountPaid"
+                                           class="w-full rounded-sm border border-gray-200 p-2 text-xs">
+                                </div> -->
+
+                                <!-- <div>
+                                    <label for="payment-option" class="mb-1 block text-xs font-medium text-black">Payment Option</label>
+                                    <select id="payment-option" v-model="selectedPaymentOption" required
+                                            class="w-full rounded-sm border border-gray-200 p-2 text-xs">
+                                        <option disabled value="">Select Option</option>
+                                        <option v-for="pay in paymentOptions" :key="pay.id" :value="pay.id">
+                                            {{ pay.name }}
+                                        </option>
+                                    </select>
+                                </div> -->
+                                
+                            <div>
+                                <label for="pay-date" class="mb-1 block text-xs font-medium text-black">Pay Date</label>
+                                <input id="pay-date" type="date" v-model="payDate" :min="today"
+                                       class="w-full rounded-sm border border-gray-200 p-2.5 text-xs">
+                            </div>
                             </div>
 
                             <button type="button" @click="completeSale" :disabled="saving"
@@ -692,27 +714,27 @@ const today = computed(() => formatLocalDate(new Date()));
                 <form @submit.prevent="saveNewCustomer" class="space-y-4 sm:p-6">
                     <div class="grid grid-cols-1 p-2">
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Full Name</label>
-                            <input type="text" v-model="customerForm.name" required placeholder="john doe"
+                            <label for="customer-name" class="block text-xs font-medium text-gray-700 mb-1">Full Name</label>
+                            <input id="customer-name" type="text" v-model="customerForm.name" required placeholder="john doe"
                                    class="w-full px-4 py-2 border border-gray-200 placeholder:text-xs rounded-sm">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 p-2">
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Email</label>
-                            <input type="email" v-model="customerForm.email" required placeholder="example@gmail.com"
+                            <label for="customer-email" class="block text-xs font-medium text-gray-700 mb-1">Email</label>
+                            <input id="customer-email" type="email" v-model="customerForm.email"  placeholder="example@gmail.com"
                                    class="w-full px-4 py-2 border border-gray-200 placeholder:text-xs rounded-sm">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-2">
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Contact</label>
-                            <input type="tel" v-model="customerForm.contact" required placeholder="123-456-789"
+                            <label for="customer-contact" class="block text-xs font-medium text-gray-700 mb-1">Contact</label>
+                            <input id="customer-contact" type="tel" v-model="customerForm.contact" required placeholder="123-456-789"
                                    class="px-4 py-2 border border-gray-200 w-full placeholder:text-xs rounded-sm">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Location</label>
-                            <input type="text" v-model="customerForm.location" required placeholder="Kampala"
+                            <label for="customer-location" class="block text-xs font-medium text-gray-700 mb-1">Location</label>
+                            <input id="customer-location" type="text" v-model="customerForm.location"  placeholder="Kampala"
                                    class="px-4 py-2 border border-gray-200 w-full placeholder:text-xs rounded-sm">
                         </div>
                     </div>
