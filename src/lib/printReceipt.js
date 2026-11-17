@@ -24,19 +24,19 @@ export function printReceipt(r) {
     <html><head><meta charset="utf-8"><title>Payment Receipt</title>
     <style>
         @page { size: 80mm 297mm; margin: 4mm; }
-        body { width: 72mm; margin: 0; color: #000; font: 12px 'Courier New', monospace; }
+        body {  color: #000; font: 12px 'Courier New', monospace; line-height:1.35; }
         .c { text-align: center; }
         .r { text-align: right; }
         .b { font-weight: bold; }
         .s { font-size: 10px; }
-        h1 { margin: 0; font-size: 15px; text-align: center; }
-        h2 { margin: 2px 0; font-size: 13px; text-align: center; }
+        h1 { margin: 0 0 4px; font-size: 15px; text-align: center; }
+        h2 { margin: 4px 0; font-size: 13px; text-align: center; }
         table { width: 100%; border-collapse: collapse; }
         th { padding-bottom: 2px; border-bottom: 1px dashed #000; text-align: left; }
-        td { padding: 2px 0; vertical-align: top; }
+        td { padding: 4px 2px; vertical-align: top; }
         hr { margin: 6px 0; border: 0; border-top: 1px dashed #000; }
-        .sign { margin-top: 22px; }
-        p { margin: 2px 0; }
+        .sign { margin-top: 28px; }
+        p { margin: 4px 0; }
         .receipt-footer {
             break-inside: avoid;
             page-break-inside: avoid;
@@ -57,14 +57,28 @@ export function printReceipt(r) {
         <hr>
 
         <table>
-            <tr class="b"><td>Total</td><td class="r">${money(r.total)}</td></tr>
-            <tr><td>Amount paid</td><td class="r">${money(r.paid)}</td></tr>
-            <tr><td>Balance</td><td class="r">${money(r.balance)}</td></tr>
+            <tr class="b">
+                <td>Total</td>
+                <td class="r">${money(r.total)}</td>
+            </tr>
+            <tr>
+                <td>Amount paid</td>
+                <td class="r">${money(r.paid)}</td>
+            </tr>
+            <tr>
+                <td>Balance</td>
+                <td class="r">${money(r.balance)}</td>
+            </tr>
+            <tr>
+                <td>Payment Option: </td>
+                <td class="r"> ${esc(r.payment_option)}</td>
+            </tr>
         </table>
         <hr>
 
+
         <div class="sign">Signature: ..............................</div>
-        <p style="margin-top:10px">Printed by: ${esc(r.printedBy)}</p>
+        <p style="margin-top:10px">Served by: ${esc(r.printedBy)}</p>
         <hr>
 
         <div class="receipt-footer">
