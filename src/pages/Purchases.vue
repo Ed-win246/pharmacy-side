@@ -145,7 +145,7 @@ function openPayModal(purchase) {
 
 async function openView(purchase) {
     try {
-        const { data } = await api.get(`/purchase/${purchase.id}`);
+        const { data } = await api.get(`/purchases/${purchase.id}`);
         details.value = data && typeof data === 'object' ? data : {};
         showViewModal.value = true;
     } catch (error) {
