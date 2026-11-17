@@ -379,34 +379,6 @@ const balance = computed(() =>
     Math.max(cartTotal.value - Number(amountPaid.value || 0), 0)
 );
 
-// async function completeSale() {
-//     if (!saleItems.value.length) return toast.error('Cart is empty');
-
-//     saving.value = true;
-//     try {
-//         // the server builds the sale from the cart rows it already has
-//         await api.post('/cart-items/submit', {
-//             customer_id: selectedCustomer.value || null,
-//             amount_paid: Number(amountPaid.value || 0),
-//             pay_date: payDate.value,
-//             payment_option:selectedPaymentOption.value,
-//         });
-//         toast.success('Sale completed');
-
-//         // reset the screen only. Do NOT call clearCart(): that would give the sold stock back
-//         amountPaid.value = '';
-//         selectedCustomer.value = '';
-//         useCustomer.value = false;
-//         payDate.value = formatLocalDate(new Date());
-//         selectedPaymentOption.value= '';
-//         await Promise.all([fetchCartItems(), fetchSystemStock()]);
-//     } catch (error) {
-//         console.error('Failed to complete sale', error);
-//         toast.error(error.response?.data?.message || 'Failed to complete sale');
-//     } finally {
-//         saving.value = false;
-//     }
-// }
 
 async function completeSale(print = false) {
     if (!saleItems.value.length) return toast.error('Cart is empty');
@@ -424,6 +396,7 @@ async function completeSale(print = false) {
         total: cartTotal.value,
         paid: Number(amountPaid.value || 0),
         balance: balance.value,
+        payment_option:selectedPaymentOption.value,
     };
 
     saving.value = true;
