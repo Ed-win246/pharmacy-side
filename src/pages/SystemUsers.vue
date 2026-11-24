@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive,ref } from 'vue';
-import { Lock, Plus, SquarePen, Trash2 } from 'lucide-vue-next';
+import { CircleCheck, Lock, Plus, SquarePen, Trash2,X } from 'lucide-vue-next';
 import api from '@/lib/api';
 import toast from '@tsirosgeorge/toastnotification';
 
@@ -154,7 +154,7 @@ async function saveUser(){
                     </thead>
                     <tbody class="divide-y divide-slate-200">
                         <tr v-if="loading">
-                            <td class="px-4 py-12 text-center text-gray-400 text-xs" colspan="6">
+                            <td class="px-4 py-12 text-center text-gray-400 text-xs" colspan="7">
                                 Loading users...
                             </td>
                         </tr>
@@ -192,6 +192,62 @@ async function saveUser(){
                         </tr>
                     </tbody>
                 </table>
+            </div>
+            <!--edit and register-->
+            <div v-if="showModal" class="fixed inset-0 bg-black/50 backdrop-md z-50 p-4 top-0 flex items-center justify-center">
+                <div class="bg-white rounded-sm p-5 w-full max-w-2xl overflow-y-4 space-y-4 p-5max-h-[80vh]">
+                    <div class="flex items-center justify-between p-4 border-b border-gray-200">
+                        <h2 class="font-medium text-xs text-gray-700 sm:text-xl">
+                            {{ isEditingForm ? 'Edit SystemUser':' New system User' }}
+                        </h2>
+                        <button @click="closeModal" class="text-gray-400 cursor-pointer">
+                            <X class="w-5 h-5"/>
+                        </button>
+                    </div>
+                    <form @submit.prevent="saveUser" space-y-4 sm:p-6>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 p-4 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium mb-1 text-gray-600">Full Name</label>
+                                <input type="text" v-model="form.name" class="rounded-sm w-full border border-gray-200 px-4 py-2 text-xs placeholder:text-xs" placeholder="john doe" required>
+                            </div>
+                              <div>
+                                <label class="block text-xs font-medium mb-1 text-gray-600">Contact</label>
+                                <input type="tel" v-model="form.contact" class="rounded-sm w-full border border-gray-200 px-4 py-2 text-xs placeholder:text-xs" placeholder="123--456--789" required>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-2">
+                           <div>
+                                <label class="block text-xs font-medium mb-1 text-gray-600">Email address</label>
+                                <input type="email" v-model="form.email" class="rounded-sm w-full border border-gray-200 px-4 py-2 text-xs placeholder:text-xs" placeholder="john@gmail.com" required>
+                            </div>
+                             <div>
+                                <label class="block text-xs font-medium mb-1 text-gray-600">User Name</label>
+                                <input type="text" v-model="form.username" class="rounded-sm w-full border border-gray-200 px-4 py-2 text-xs placeholder:text-xs" placeholder="john" required>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-2">
+                             <div>
+                                <label class="block text-xs font-medium mb-1 text-gray-600">Password</label>
+                                <input type="text" v-model="form.password" class="rounded-sm w-full border border-gray-200 px-4 py-2 text-xs placeholder:text-xs" placeholder="123****" required>
+                            </div>
+                             <div>
+                                <label class="block text-xs font-medium mb-1 text-gray-600">User Role</label>
+                                <input type="text" v-model="form.role" class="rounded-sm w-full border border-gray-200 px-4 py-2 text-xs placeholder:text-xs" placeholder="pharmacist" required>
+                            </div>
+                        </div>
+                        <div class="border-t boder-gray-200 p-4 flex items-center justify-end gap-2">
+                            <button type="button"
+                            @click="closeModal"
+                            class="px-4 py-2 rounded-sm border border-gray-200 bg-gray-600 cursor-pointer text-white text-sm shadow-sm font-semibold">
+                                Cancel
+                            </button>
+                            <button type="submit" :disabled="saving"
+                            class="px-4 py-2 rounded-sm border border-gray-200 bg-red-600 cursor-pointer text-white text-sm shadow-sm  font-semibold flex gap-2 items-center justify-center">
+                            <CircleCheck class="w-4 h-4"/>{{ saving ? 'Saving....':(isEditingForm? 'Submit':'Yes') }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
