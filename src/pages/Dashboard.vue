@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted,onBeforeMount,watch,nextTick } from 'vue';
 import { useRouter,useRoute } from 'vue-router';
 import api from '@/lib/api';
 import { Banknote, Calendar, CircleAlert, Funnel, ScanBarcodeIcon, Tag } from 'lucide-vue-next';
@@ -201,7 +201,22 @@ const yTicks = computed(()=>
   }))
 );
 //get the height of the bar
-const barHeight = (product) => `${(Number(product.quantity_sold) / highestSoldQuantity.value) * 100}`;
+const barHeight = (product) => `${(Number(product.quantity_sold) / highestSoldQuantity.value) * 100}%`;
+
+const selectedMonthLabel = computed(() => {
+  const [year, month] = popularMonth.value.split('-').map(Number);
+
+  return new Intl.DateTimeFormat('en-UG', {
+    month: 'long',
+  }).format(new Date(year, month - 1, 1));
+});
+
+//tabs for the monthly analysis 
+const tabs = [
+  {key: 'sales' , label: 'Sales'},
+  {key: 'expenses', label: 'Expenses'}
+]
+const activeTab = ref('sales');
 </script>
 
 <template>
@@ -313,9 +328,9 @@ const barHeight = (product) => `${(Number(product.quantity_sold) / highestSoldQu
           class="mt-4 text-xs text-gray-500 text-center">
           No products were sold in this Month
         </p>
-        <div v-else class="mt-5 space-y-4 flex">
+        <div v-else class="mt-5 flex gap-2">
           <!--vertical axis-->
-          <div class="flex w-5 items-center justify-center">
+          <div class="flex h-64 w-5 shrink-0 items-center justify-center">
             <span class="-rotate-90 whitespace-nowrap text-xs text-gray-500">Quantity Sold</span>
           </div>
           <!--vertical axis numbers-->
@@ -330,43 +345,73 @@ const barHeight = (product) => `${(Number(product.quantity_sold) / highestSoldQu
           </div>
           <!--horizontal-->
           <div class="min-w-0 flex-1 overflow-x-auto">
-            <div class="relative h-64 border-l border-gray-300">
-              <div v-for="tick  in yTicks" :key="'line-' + tick.percent"
-              class="absolute inset-0 border-t border-gray-300"
-              :style="{
-                bottom: tick.percent + '%'
-              }">
+            <div class="min-w-max">
+              <div class="relative h-64 border-b border-l border-gray-300">
+                <div
+                  v-for="tick in yTicks"
+                  :key="'line-' + tick.percent"
+                  class="absolute inset-x-0 border-t border-gray-300"
+                  :style="{ bottom: tick.percent + '%' }"
+                ></div>
+                <div class="absolute inset-0 flex items-end justify-around gap-3 px-3">
+                  <div
+                    v-for="product in topProducts"
+                    :key="product.product_name"
+                    class="flex h-full w-20 shrink-0 items-end justify-center"
+                  >
+                    <div
+                      class="relative w-20  bg-emerald-500 transition-all duration-500"
+                      :style="{ height: barHeight(product) }"
+                    >
+                      <span class="absolute inset-x-0 -top-5 text-center text-xs text-gray-600">
+                        {{ product.quantity_sold }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="flex justify-around gap-3 px-3 pt-2">
+                <span
+                  v-for="product in topProducts"
+                  :key="'name-' + product.product_name"
+                  class="w-16 shrink-0 truncate text-center text-xs text-gray-700"
+                  :title="product.product_name"
+                >
+                  {{ product.product_name }}
+                </span>
               </div>
             </div>
           </div>
-          <!--the bars-->
-          <div class="absolute justify-around inset-0 items-end flex gap-3 px-3 ">
-            <div class="h-full flex w-full max-w-[64px] items-end" v-for="product in topProducts" :key="product.product_name">
-              <div class="relative rounded-t-sm w-full bg-emerald-500 transition duration-500 "
-              :style="{
-                height: barHeight(product)
-              }">
-              <span class="absolute inset-x-0 top-5 text-center text-gray-500">
-                {{ product.quantity_sold }}
-              </span>
-            </div>
-            </div>
-          </div>
-        </div>
-
-        <!--horizontal bar-->
-        <div class="flex justify-around gap-3 px-3 pt-2">
-          <span v-for="product in topProducts" :key="'name-' + product.product_name"
-          class="w-full max-w-[64px] truncate text-center text-xs text-gray-700"
-          :title="product.product_name">
-        {{ product.product_name }}
-          </span>
         </div>
         <p class="mt-1 text-center text-xs text-gray-500">Products</p>
+        <div class="mt-4 flex items-center justify-center gap-3 border-t border-gray-100 pt-3">
+          <p class="text-sm text-gray-600">
+            Current Month: <span class="font-semibold text-gray-800">{{ selectedMonthLabel }}</span>
+          </p>
+
+          <input
+            v-model="popularMonth"
+            type="month"
+            aria-label="Select chart month"
+            @change="fetchTopProducts"
+            class="rounded-sm border border-gray-300 px-3 py-2 text-sm"
+          />
+        </div>
       </div>
       <div class="bg-white rounded-sm border border-gray-200 p-4">
         <div class="flex w-full justify-center items-center">
           <h2 class="w-full text-center text-lg text-gray-700">Monthly Analysis</h2>
+        </div>
+        <div class="w-full flex">
+          <button v-for="tab in tabs" :key="tab.key"
+            type="button"
+            @click="activeTab = tab.key"
+            class="flex-1 bg-green-700 py-3 text-sm tracking-wide cursor-pointer font-medium transition-colors "
+            :class="activeTab === tab.key 
+              ? 'bg-green-700 text-white text-lg'
+              :'bg-transparent text-black hover:text-blue-500'">
+              {{ tab.label }}
+          </button>
         </div>
       </div>
     </div>
