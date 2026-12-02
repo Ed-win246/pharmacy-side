@@ -1,8 +1,8 @@
 <script setup></script>
 <template>
     <div class="min-h-screen w-full">
-        <div class="h-full max-auto flex-col pb-5 p-2">
-            <div class="flex items-center justify-between border-b border-gray-400 px-2 py-1">
+        <div class="h-full max-auto pb-5 p-2">
+            <div class="flex items-center justify-between px-2 py-1">
                 <div>
                     <h2 class="font-medium uppercase flex items-center gap-2 text-xl">Expenses</h2>
                 </div>
