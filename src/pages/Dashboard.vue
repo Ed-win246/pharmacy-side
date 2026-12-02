@@ -1,9 +1,11 @@
 <script setup>
-import { ref, computed, onMounted,onBeforeMount,watch,nextTick } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { useRouter,useRoute } from 'vue-router';
 import api from '@/lib/api';
 import { Banknote, Calendar, CircleAlert, Funnel, ScanBarcodeIcon, Tag } from 'lucide-vue-next';
 import toast from '@tsirosgeorge/toastnotification';
+import { Chart,LineController,LineElement,PointElement,CategoryScale,LinearScale,Tooltip,Legend } from 'chart.js';
+ Chart.register(LineController,LineElement,PointElement,CategoryScale,LinearScale,Tooltip,Legend);
 
 const router = useRouter();
 const route = useRoute();
@@ -217,6 +219,129 @@ const tabs = [
   {key: 'expenses', label: 'Expenses'}
 ]
 const activeTab = ref('sales');
+
+
+//canvas reference and chart variable
+const monthlySalesCanvas = ref(null)
+let monthlySalesChart = null;
+
+//prepare the last six months of sales data
+function getMonthlySalesData(){
+  const months = [];
+  const totalsByMonth = new Map();
+  const now = new Date();
+
+
+  //create the current month and 5 months before it
+  for( let offset = 5; offset >= 0; offset--){
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,'0')}`;
+    const label = new Intl.DateTimeFormat('en-UG',{
+      month: 'short',
+      year: '2-digit',
+    }).format(date);
+
+    months.push({key,label})
+    totalsByMonth.set(key,0);
+  }
+
+  //add each sale amount to its month
+  for(const sale of salesRows.value){
+    const saleDate = String(
+      sale.date_added ?? sale.pay_date ?? sale.created_at ?? ''
+    ).slice(0,10);
+
+    const monthkey = saleDate.slice(0,7);
+    if(!totalsByMonth.has(monthkey)) continue;
+
+    const amount = Number(sale.total_cost ?? sale.cartTotal ?? 0);
+    totalsByMonth.set(monthkey, totalsByMonth.get(monthkey) + amount);
+  }
+
+  return {
+    labels: months.map((month)=>month.label),
+    values: months.map((month)=>totalsByMonth.get(month.key)),
+  };
+}
+//create the line chart 
+async function drawMonthlySalesChart(){
+  await nextTick();
+
+  const canvas = monthlySalesCanvas.value;
+  if(!canvas) return;
+
+  //destroy the prevois chart before drawing another on the same chart
+  monthlySalesChart?.destroy();
+
+  const {labels,values} = getMonthlySalesData();
+
+  monthlySalesChart = new Chart(canvas,{
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Sales',
+          data: values,
+          borderColor: '#059669',
+          backgroundColor: 'rgba(5,150,105,0.12)',
+          borderWidth: 3,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          pointBackgroundColor: '#059669',
+          fill: true,
+          tension: 0.3,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false,
+        },
+        tooltip: {
+          callbacks: {
+            label: (context)=>
+            `Sales: UGX ${Number(context.parsed.y).toLocaleString('en-UG')}`,
+          },
+        },
+      },
+          scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          callback: (value)=>
+          `UGX ${Number(value).toLocaleString('en-UG')}`,
+        },
+      },
+      x: {
+      grid: {
+        display: false,
+      },
+    },
+  },
+},
+  })
+}
+//redraw the sales load or the sales tab is selected
+watch ([salesRows,activeTab],
+  async ()=>{
+    if(activeTab.value === 'sales'){
+      await drawMonthlySalesChart();
+    }else{
+      monthlySalesChart?.destroy();
+      monthlySalesChart = null;
+    }
+  },
+  { flush: 'post', immediate: true }
+)
+
+onBeforeUnmount(() => {
+  monthlySalesChart?.destroy();
+  monthlySalesChart = null;
+});
 </script>
 
 <template>
@@ -383,9 +508,9 @@ const activeTab = ref('sales');
             </div>
           </div>
         </div>
-        <p class="mt-1 text-center text-xs text-gray-500">Products</p>
+
         <div class="mt-4 flex items-center justify-center gap-3 border-t border-gray-100 pt-3">
-          <p class="text-sm text-gray-600">
+          <p class="text-xs text-gray-600">
             Current Month: <span class="font-semibold text-gray-800">{{ selectedMonthLabel }}</span>
           </p>
 
@@ -394,7 +519,7 @@ const activeTab = ref('sales');
             type="month"
             aria-label="Select chart month"
             @change="fetchTopProducts"
-            class="rounded-sm border border-gray-300 px-3 py-2 text-sm"
+            class="rounded-sm border border-gray-300 px-3 py-2 text-xs"
           />
         </div>
       </div>
@@ -413,6 +538,13 @@ const activeTab = ref('sales');
               {{ tab.label }}
           </button>
         </div>
+        <div v-if="activeTab === 'sales'" class="relative mt-4 h-72 w-full">
+        <canvas ref="monthlySalesCanvas"></canvas>
+        </div>
+
+        <p v-else class="mt-4 text-sm text-gray-500 text-center">
+          Add expense data to display the Expenses chart.
+        </p>
       </div>
     </div>
   </div>
