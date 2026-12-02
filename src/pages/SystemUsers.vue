@@ -195,7 +195,7 @@ async function saveUser(){
             </div>
             <!--edit and register-->
             <div v-if="showModal" class="fixed inset-0 bg-black/50 backdrop-md z-50 p-4 top-0 flex items-center justify-center">
-                <div class="bg-white rounded-sm p-5 w-full max-w-2xl overflow-y-4 space-y-4 p-5max-h-[80vh]">
+                <div class="bg-white rounded-sm p-5 w-full max-w-2xl overflow-y-4 space-y-4 p-5 max-h-[80vh]">
                     <div class="flex items-center justify-between p-4 border-b border-gray-200">
                         <h2 class="font-medium text-xs text-gray-700 sm:text-xl">
                             {{ isEditingForm ? 'Edit SystemUser':' New system User' }}
