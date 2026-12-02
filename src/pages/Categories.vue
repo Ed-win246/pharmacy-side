@@ -198,17 +198,10 @@ function formatDateOnly(value) {
         <h2 class="text-sm font-medium uppercase tracking-wide text-gray-700">Product Categories</h2>
         <p class="text-xs text-gray-500">Manage the categories used for your products</p>
       </div>
-      <button
-        @click="addNewCategory"
-        class="flex items-center gap-2 rounded-sm bg-green-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-green-700 cursor-pointer"
-      >
-        <Plus class="h-4 w-4" />
-        New Category
-      </button>
     </div>
 
     <!-- Page size (left) + search (right) -->
-    <div class="flex items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-2 text-xs text-gray-600">
         <span>Show</span>
         <select v-model="pageSize" class="w-auto rounded-sm border border-gray-300 px-2 py-1 text-xs">
@@ -217,27 +210,36 @@ function formatDateOnly(value) {
         <span>entries</span>
       </div>
 
-      <div class="flex items-center gap-1">
-        <span class="font-medium text-sm whitespace-nowrap">Search:</span>
-            <div class="relative w-full max-w-[200px]">
-                <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="Search category..."
-                class="w-full rounded-sm border border-gray-400 py-2 pl-9 pr-9 text-xs outline-none focus:ring-2 focus:ring-green-500"
-                />
-                <button
-                v-if="searchQuery"
-                @click="searchQuery = ''"
-                type="button"
-                aria-label="Clear search"
-                class="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-gray-400 hover:text-gray-600"
-                >
-                <X class="h-4 w-4" />
-                </button>
-            </div>
-       </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="flex items-center gap-2 text-sm font-medium text-gray-700">
+          <span>Search:</span>
+          <span class="relative block w-56">
+            <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Search category..."
+              class="w-full rounded-sm border border-gray-300 py-2 pl-9 pr-9 text-xs outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30"
+            />
+            <button
+              v-if="searchQuery"
+              @click="searchQuery = ''"
+              type="button"
+              aria-label="Clear search"
+              class="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-gray-400 hover:text-gray-600"
+            >
+              <X class="h-4 w-4" />
+            </button>
+          </span>
+        </label>
+        <button
+          @click="addNewCategory"
+          class="flex items-center gap-2 rounded-sm bg-green-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-green-700 cursor-pointer"
+        >
+          <Plus class="h-4 w-4" />
+          New Category
+        </button>
+      </div>
     </div>
 
     <!-- Table -->
@@ -301,7 +303,7 @@ function formatDateOnly(value) {
               'min-w-[28px] rounded-full border h-7 w-7 text-xs cursor-pointer',
               page === currentPage
                 ? 'border-green-600 bg-green-600 text-white'
-                : 'border-gray-300 hover:bg-gray-100',
+                : 'border border-gray-300 hover:bg-gray-100',
             ]"
           >
             {{ page }}
