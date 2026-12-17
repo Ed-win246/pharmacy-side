@@ -1,5 +1,5 @@
 <script setup>
-import {ref,reactive,onMounted} from 'vue'
+import {ref,reactive,onMounted,computed,watch} from 'vue'
 import { CircleCheck, Plus, Search,SquarePen,X , Trash2} from 'lucide-vue-next';
 import api from '@/lib/api';
 import toast from '@tsirosgeorge/toastnotification';
@@ -16,6 +16,12 @@ const itemToDelete = ref(null)
 const isEditingForm = ref(false)
 const editingId = ref(null)
 const showDeleteModal = ref(false)
+const searchQuery = ref('')
+
+//pagination state
+const currentPage = ref(1)
+const pageSize = ref(10)
+const pageSizeOptions = [10,25,50,100,150,200,250]
 
 onMounted(()=>{
     Promise.all([
@@ -146,6 +152,38 @@ function getAddedBy(item) {
     'Not available'
   )
 }
+const filteredItems = computed(()=>{
+    const query = searchQuery.value.trim().toLocaleLowerCase()
+    if(!query) return Items.value
+
+    return Items.value.filter((item) =>
+        [item.item_name, item.category_name]
+            .some((value) => String(value ?? '').toLocaleLowerCase().includes(query))
+    )
+})
+//pagination logic 
+const totalPages = computed(()=>Math.ceil(filteredItems.value.length / pageSize.value) || 1)
+
+const paginatedItems = computed(()=>{
+    const start = (currentPage.value - 1) * pageSize.value
+    return filteredItems.value.slice(start, start + pageSize.value)//filtered items based on the current page and size
+})
+
+//visible page numbers for pagination
+const visiblePageNumbers = computed(()=>
+    Array.from({length:totalPages.value},(_,i)=>i+1)
+)
+
+//go back to the previous page
+watch([pageSize, searchQuery,()=>filteredItems.value.length],()=>{
+    currentPage.value = 1
+})
+
+function goToPage(page){
+    if(page >= 1 && page <= totalPages.value){
+        currentPage.value = page;
+    }
+}
 </script>
 <template>
     <div class="min-h-screen w-full">
@@ -160,11 +198,43 @@ function getAddedBy(item) {
                 </div>
             </div>
             <div class="bg-white shadow-sm mt-4">
-                <div class="flex itme-center justify-end p-4 pb-2 gap-2">
-                    <button type="button"
-                    @click="addItem" 
-                    class="rounded-sm px-4 py-2 border bg-green-500 text-xs shrink-0 text-white transition hove:bg-green-700 cursor-pointer flex gap-4 ">
-                <Plus class="w-4 h-4 shribk-0"/>New Expense Item</button>
+                <div class="flex items-center justify-between gap-4 p-4 pb-2">
+                    <div class="flex items-center text-sm text-gray-700 gap-2 ">
+                        <span>Show</span>
+                        <select v-model.number="pageSize" 
+                            class="border border-gray-300 rounded-sm px-2 py-1 text-xs cursor-pointer">
+                            <option v-for="size in pageSizeOptions" :key="size" :value="size">
+                                {{ size }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="flex items-center justify-end p-4 pb-2 gap-2">
+                        <div class="flex items-center gap-2">
+                            <label for="" class="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-gray-700">
+                                Search: 
+                            </label>
+                            <span class="relative w-52 flex items-center ">
+                                <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400"/>
+                                <input type="text"
+                                    v-model="searchQuery"
+                                    placeholder = "search items & categories"
+                                    class="pl-9 pr-3 py-2 border border-gray-300 rounded-sm text-xs ">
+                                 <button type="button"
+                                    v-if="searchQuery"
+                                    @click="searchQuery = ''" 
+                                    aria-label="Clear search"
+                                    class="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-gray-400 hover:text-gray-600 cursor-pointer">
+                                    <X class="w-4 h-4"/>
+                                </button>
+                            </span> 
+                        </div>
+                        <button type="button"
+                            @click="addItem" 
+                            class="rounded-sm px-4 py-2 border bg-green-500 text-xs shrink-0 text-white transition hove:bg-green-700 cursor-pointer flex gap-4 ">
+                            <Plus class="w-4 h-4 shribk-0"/>
+                            New Expense Item
+                        </button>
+                    </div>
                 </div>
                 <table class="w-full text-left text-xs text-gray-500 mt-4">
                     <thead class="border-b border-gray-200 tracking-wide text-xs text-gray-600">
@@ -183,13 +253,13 @@ function getAddedBy(item) {
                                 Loading items....
                             </td>
                         </tr>
-                        <tr v-else-if="!Items.length">
+                        <tr v-else-if="!filteredItems.length">
                             <td class="px-4 py-12 font-medium text-xs text-center" colspan="5">
-                                No Expense Items added Yet.
+                                {{ searchQuery ? 'No items match your search':'No expense items found' }}
                             </td>
                         </tr>
-                        <tr class="divide-y divide-slate-200" v-for="(it,index) in Items" :key="it.id">
-                            <td class="px-4 py-3 font-medium">{{ index + 1 }}</td>
+                        <tr v-for="(it,index) in paginatedItems" :key="it.id">
+                            <td class="px-4 py-3 font-medium">{{ (currentPage - 1) * pageSize + index + 1 }}</td>
                             <td class="px-4 py-3 font-medium">{{ it.category_name }}</td>
                             <td class="px-4 py-3 font-medium">{{ it.name ?? it.item_name }}</td>
                             <td class="px-4 py-3 font-medium">{{ getAddedBy(it) }}</td>
@@ -211,6 +281,20 @@ function getAddedBy(item) {
                         </tr>
                     </tbody>
                 </table>
+                    <div class="flex items-center justify-end px-2 py-3 text-gray-600 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span>Page {{ currentPage }} of {{ totalPages }}</span>
+                            <button v-for="page in visiblePageNumbers"
+                            :key="page"
+                            @click="goToPage(page)"
+                            :class="[
+                                'min-w-[30px] rounded-full h-7 w-7 cursor-pointer text-xs',
+                                page === currentPage ? 'bg-green-500 text-white ':'bg-gray-200 text-gray-700 border border-gray-200 hover:bg-gray-300'
+                            ]">{{ page }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 <!--edit and register modal-->
                 <div v-if="showModal" class="fixed inset-0 bg-black/50 backdrop-md z-50 top-0 p-4 flex items-center justify-center ">
@@ -292,7 +376,6 @@ function getAddedBy(item) {
                         </div>
                     </div>
                 </div>
-            </div>
         </div>
     </div>
 </template>
