@@ -191,7 +191,7 @@ function prevPage(){
                     </tbody>
                 </table>
                 <div class="flex items-center justify-between p-3 text-xs">
-                    <p class="p-4 text-xs">Total Batches: {{ stockLevels.length }}</p>
+                    <p class="p-4 text-xs">Total Batches: {{ rows.length }}</p>
                     <div class="ml-auto flex items-center gap-2">
                         <ChevronsLeft class="w-4 h-4" />
                         <button
