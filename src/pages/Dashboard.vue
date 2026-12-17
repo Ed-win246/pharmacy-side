@@ -108,6 +108,7 @@ const appliedTo = ref(today)
 
 const salesRows = ref([])
 const purchaseRows =ref([])
+const expenseRows = ref([])
 
 function listFromResponse(data){
   if(Array.isArray(data)) return data;
@@ -115,15 +116,17 @@ function listFromResponse(data){
   return [];
 }
 
-//fecth teh sales and the purchases 
+//fecth teh sales and the purchases and the newly added expenses
 async function fetchDashboardTransaction(){
   try{
-    const [salesResponse, purchaseResponse] = await Promise.all([
+    const [salesResponse, purchaseResponse,expenseResponse] = await Promise.all([
       api.get('/sales'),
-      api.get('/purchases')
+      api.get('/purchases'),
+      api.get('/expenses')
     ]);
     salesRows.value = listFromResponse(salesResponse.data);
     purchaseRows.value = listFromResponse(purchaseResponse.data);
+    expenseRows.value = listFromResponse(expenseResponse.data);
   }catch(error){
     console.error('Failed to fetch dashboard transactions',error);
     toast.error('Failed to fetch dashboard transactions');
@@ -145,6 +148,13 @@ const salesTotal = computed(()=>
     .reduce(
       (sum,sale)=>sum + Number(sale.total_cost ?? sale.cartTotal ?? 0),0
 ));
+const expenseTotal = computed(()=>
+  expenseRows.value
+  .filter((expense)=>isInAppliedRange(expense.dateAdded ?? expense.pay_date ?? expense.created_at))
+  .reduce(
+    (sum,expense)=>sum + Number(expense.total_amount ?? expense.totalAmount ?? expense.amount ?? expense.amount_paid ?? 0),0
+  )
+)
 const purchasesTotal = computed(()=>
 purchaseRows.value
 .filter((purchase)=> isInAppliedRange(purchase.date_added ?? purchase.pay_date ?? purchase.created_at))
@@ -238,7 +248,7 @@ function getMonthlySalesData(){
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,'0')}`;
     const label = new Intl.DateTimeFormat('en-UG',{
       month: 'short',
-      year: '2-digit',
+      year: 'numeric',
     }).format(date);
 
     months.push({key,label})
@@ -396,7 +406,7 @@ onBeforeUnmount(() => {
       class="group flex items-center justify-between border border-gray-200 bg-white p-4 shadow-sm rounded-sm cursor-pointer transition-colors hover:bg-green-500">
         <div>
           <h2 class="text-gray-500 transition-colors group-hover:text-white">Expenses</h2>
-          <p class="text-xl text-gray-600 transition-colors group-hover:text-white">0 UGX</p>
+          <p class="text-xl text-gray-600 transition-colors group-hover:text-white">{{formatMoney(expenseTotal)}} UGX</p>
         </div>
         <div class="relative isolate overflow-hidden rounded-full bg-emerald-100 p-3">
           <span class="absolute inset-0 -translate-y-full bg-emerald-500 transition-transform duration-300 ease-out group-hover:translate-y-0"></span>
