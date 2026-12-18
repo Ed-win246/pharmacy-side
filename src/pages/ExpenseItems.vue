@@ -184,6 +184,30 @@ function goToPage(page){
         currentPage.value = page;
     }
 }
+async function deleteItem(id) {
+  if (!id || deleting.value) return;
+
+  deleting.value = true;
+
+  try {
+    await api.delete(`/expense-items/${id}`);
+
+    // Remove the deleted item from the table immediately.
+    Items.value = Items.value.filter(
+      item => String(item.id) !== String(id)
+    );
+
+    toast.success('Expense item deleted successfully');
+    cancelDelete();
+  } catch (error) {
+    console.error('Failed to delete expense item', error);
+    toast.error(
+      error.response?.data?.message || 'Failed to delete expense item'
+    );
+  } finally {
+    deleting.value = false;
+  }
+}
 </script>
 <template>
     <div class="min-h-screen w-full">
@@ -217,7 +241,7 @@ function goToPage(page){
                                 <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400"/>
                                 <input type="text"
                                     v-model="searchQuery"
-                                    placeholder = "search items & categories"
+                                    placeholder = "search item or category"
                                     class="pl-9 pr-3 py-2 border border-gray-300 rounded-sm text-xs ">
                                  <button type="button"
                                     v-if="searchQuery"
@@ -236,7 +260,7 @@ function goToPage(page){
                         </button>
                     </div>
                 </div>
-                <table class="w-full text-left text-xs text-gray-500 mt-4">
+                <table class="w-full text-left text-xs text-gray-500 mt-4 bg-gray-100">
                     <thead class="border-b border-gray-200 tracking-wide text-xs text-gray-600">
                         <tr>
                             <th class="px-4 py-3 font-medium ">#</th>
