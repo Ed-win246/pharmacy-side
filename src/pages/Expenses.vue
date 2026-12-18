@@ -201,12 +201,7 @@ function cancelEdit(){
     isEditingForm.value = false;
     resetForm();
 }
-function confirmViewDelete(){
 
-}
-function cancelViewDelete(){
-
-}
 //in the edit form making the model and option to use the same name
 const expenseItems = ref([])
 
@@ -216,7 +211,50 @@ const filteredExpenseItems = computed(() =>
     item => item.category_name === form.category_name
   )
 );
+const itemToDelete = ref(null)
+//delete modal of the view modal 
+function confirmViewDelete(item){
+    itemToDelete.value = item;
+    showDeleteModal.value = true
+}
+function cancelViewDelete(){
+    showDeleteModal.value = false
+    itemToDelete.value = null
+}
+//delete modal for the table of the view expense
+const showDeleteTableModal = ref(false)
+const transactionToDelete = ref(null)
+function confirmTableDelete(expense){
+    transactionToDelete.value = expense;
+    showDeleteTableModal.value = true
+}
+function cancelTableModal(){
+    transactionToDelete.value = null;
+    showDeleteTableModal.value = false;
+}
+//total for the different values , total amount, toal paid and toal balance
+const expenseTotals = computed(()=> 
+    expenses.value.reduce((totals,expense)=>{//reduce() goes through each expense and gives a total
+        const amount = Number(expense.total_amount) || 0;
+        const paid = Number(expense.amount_paid) || 0;
+        const balance = Number(expense.balance ?? (amount - paid)) || 0;
 
+        totals.amount +=amount;
+        totals.paid +=paid;
+        totals.balance +=balance;
+
+        return totals;
+    },
+    {amount: 0 ,paid:0, balance:0}
+    )
+);
+//money formatter
+function formatMoney(value){
+    const amount = Number(value);
+    return new Intl.NumberFormat('en-US',{//uses commas as the thousands separator
+        maximumFractionDigits:2,
+    }).format(Number.isFinite(amount) ? amount:0);
+}
 </script>
 <template>
     <div class="min-h-screen w-full">
@@ -232,7 +270,7 @@ const filteredExpenseItems = computed(() =>
             </div>
 
             <div class="bg-white shadow-sm  mt-4 rounded-sm shadow-sm overflow-x-auto">
-                <table class="w-full text-sm text-left min-w-[760px]">
+                <table class="w-full text-xs text-left min-w-[760px] font-medium">
                     <thead class="tracking-wide border-b border-gray-200 text-gray-600 text-center align-middle">
                         <tr>
                             <th class="px-4 py-3 font-semibold">#</th>
@@ -258,12 +296,12 @@ const filteredExpenseItems = computed(() =>
                         <tr v-for="(expense, index) in expenses" :key="expense.id" class="text-xs text-gray-600 text-center ">
                             <td class="px-4 py-3 font-medium">{{ index + 1 }}</td>
                             <td class="px-4 py-3 font-medium">{{ expense.expenseID }}</td>
-                            <td class="px-4 py-3 font-medium">{{ expense.total_amount }}</td>
-                            <td class="px-4 py-3 font-medium">{{ expense.amount_paid }}</td>
+                            <td class="px-4 py-3 font-medium">{{ formatMoney(expense.total_amount) }}</td>
+                            <td class="px-4 py-3 font-medium">{{ formatMoney(expense.amount_paid) }}</td>
                             <td class="px-4 py-3 text-center align-middle">
                                 <div class="flex flex-col items-center justify-center gap-2">
-                                    <span v-if="Number(expense.balance)" class="font-medium text-xs text-red-500">{{ expense.balance }}</span>
-                                    <button v-if="Number(expense.balance)"
+                                    <span v-if="remainingBalance(expense) > 0" class="font-medium text-xs text-red-500">{{ formatMoney(remainingBalance(expense)) }}</span>
+                                    <button v-if="remainingBalance(expense) > 0"
                                         @click="openPayModal(expense)"
                                         type="button"
                                         class="inline-flex items-center justify-center gap-2 rounded-sm bg-[#00A86B] px-1 py-2 text-white cursor-pointer">
@@ -284,13 +322,36 @@ const filteredExpenseItems = computed(() =>
                                 </button>
                                 <span class="gap-4 font-semibold">|</span>
                                 <button type="button"
-                                @click="confirmDelete"
-                                class="bg-red-500 px-2 py-2 rounded-sm shadow-sm text-white font-medium ml-0.5">
+                                @click="confirmTableDelete(expense)"
+                                class="bg-red-500 px-2 py-2 rounded-sm shadow-sm text-white font-medium ml-0.5 cursor-pointer">
                                 <Trash2 class="w-4 h-4"/>
                                 </button>
                             </td>
                         </tr>
                     </tbody>
+                    <tfoot v-if="expenses.length" class="border-t-2 border-gray-200">
+                        <tr>
+                            <td colspan="5" class="px-4 py-3 text-xs text-gray-500">
+                                <div class="flex flex-wrap justify-between gap-4 font-medium ">
+                                    <span>Total Amount: 
+                                        <span class="text-gray-700 font-semibold"> 
+                                            {{formatMoney( expenseTotals.amount) }}
+                                        </span>
+                                    </span>
+                                    <span>Total Paid: 
+                                        <span class="text-gray-700 font-semibold">
+                                            {{ formatMoney(expenseTotals.paid) }}
+                                        </span>
+                                    </span>
+                                    <span>Total Balance: 
+                                        <span class="text-gray-700 font-semibold">
+                                            {{ formatMoney(expenseTotals.balance) }}
+                                        </span>
+                                    </span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
@@ -367,7 +428,7 @@ const filteredExpenseItems = computed(() =>
                                 <td class="px-2 py-2 font-medium">{{ index + 1 }}</td>
                                 <td class="px-2 py-2 font-medium">{{ line.category_name }}</td>
                                 <td class="px-2 py-2 font-medium">{{ line.item_name }}</td>
-                                <td class="px-2 py-2 font-medium">{{ line.amount }}</td>
+                                <td class="px-2 py-2 font-medium">{{formatMoney( line.amount) }}</td>
                                 <td class="px-2 py-2 font-medium">{{ line.description }}</td>
                                 <td class="px-2 py-2 ">
                                     <div class="flex items-center justify-center ">
@@ -377,7 +438,7 @@ const filteredExpenseItems = computed(() =>
                                             <SquarePen class="w-4 h-4"/>
                                         </button>
                                         <button type="button"
-                                            @click=""
+                                            @click="confirmViewDelete(line)"
                                             class="cursor-pointer bg-red-500 text-white px-2 py-2 rounded-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
                                             <Trash2 class="w-4 h-4"/>
                                         </button>
@@ -394,6 +455,84 @@ const filteredExpenseItems = computed(() =>
                             </button>
                         </div>
                 </div>
+            </div>
+            <!--delete modal for the view modal-->
+            <div v-if="showDeleteModal"
+                class="fixed inset-0 top-0 z-70 flex items-center justify-center bg-black/50 backdrop-md p-4">
+                <div class="w-full max-w-xl max-h-[80vh] space-y-4 p-5 bg-white rounded-sm shadow-sm">
+                    <div class="flex items-center justify-between border-b border-gray-200 pb-2">
+                        <h2 class="text-gray-700 text-xl font-medium">
+                            Delete Expense Item
+                        </h2>
+                        <button type="button"
+                            class="text-gray-400 cursor-pointer hover:text-gray-700 text-xl"
+                            @click="cancelViewDelete">
+                            <X class="w-4 h-4"/>
+                        </button>
+                    </div>
+                    <div class="p-4">
+                        <h3 class="text-gray-500 text-sm font-medium mb-2 gap-2">
+                            Are you sure you want to delete this Expense Item
+                            <span class="text-gray-700 text-xl">
+                                {{ itemToDelete?.item_name }}
+                            </span>?
+                            This Action can not be undone.
+                        </h3>
+                    </div>
+                    <div class="flex items-center justify-end gap-2 border-t border-gray-200 mt-4 pt-4">
+                        <button type="button"
+                            @click="cancelViewDelete"
+                            class="px-4 py-2 text-xs border border-gray-300 rounded-sm cursor-pointer shadow-sm text-white bg-gray-500">
+                            Cancel
+                        </button>
+                        <button type="button"
+                            @click="confirmViewDelete(itemToDelete.id)"
+                            :disabled="deleting"
+                            class="px-4 py-2 text-xs bg-red-500 text-white rounded-sm cursor-pointer shadow-sm hover:bg-red-700 flex items-center justify-center gap-2">
+                            <CircleCheck class="w-4 h-4"/> 
+                            {{ deleting ? 'Deleting...':'Yes, Delete' }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!--delete modal for the expense table-->
+            <div v-if="showDeleteTableModal" class="fixed inset-0 top-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-md">
+                <div class="bg-white w-full max-h-[80vh] space-y-4 p-5 rounded-sm shadow-sm max-w-2xl">
+                    <div class="flex items-center justify-between border-b border-gray-200 pb-2">
+                        <h3 class="text-gray-700 text-xl font-medium">
+                            Delete Expense Transaction
+                        </h3>
+                        <button type="button"
+                            @click="cancelTableModal">
+                            <X class="text-gray-400 cursor-pointer hover:text-gray-700"/>
+                        </button>
+                    </div>
+
+                    <div class="p-4">
+                        <h3 class="text-gray-500 font-medium mb-2 gap-2 text-sm">
+                            Are you sure, you want to delete this transaction
+                            <span class="text-xl text-red-700">
+                                {{ transactionToDelete?.expenseID }}
+                            </span>?
+                            This action can not be undone. Proceed with caution!.
+                        </h3>
+                        <div class="flex items-center justify-end gap-2 border-t border-gray-200 mt-2 pt-2">
+                            <button type="button"
+                                @click="cancelTableModal"
+                                class="px-4 py-2 text-xs border border-gray-300 rounded-sm cursor-pointer shadow-sm text-white bg-gray-500">
+                                Cancel
+                            </button>
+                            <button type="button"
+                                @click="confirmTableDelete(transactionToDelete.id)"
+                                :disabled="deleting"
+                                class="px-4 py-2 text-xs bg-red-500 text-white rounded-sm cursor-pointer shadow-sm hover:bg-red-700 flex items-center justify-center gap-2">
+                                <CircleCheck class="w-4 h-4"/> 
+                                {{ deleting ? 'Deleting...':'Yes, Delete' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
             </div>
             <!--edit form-->
             <div v-if="showEditModal" class="fixed inset-0 top-0 bg-black/50 z-60 backdrop-md flex items-center justify-center p-4">
@@ -444,7 +583,7 @@ const filteredExpenseItems = computed(() =>
                                 <label for="category" class="block text-gray-600 text-sm mb-1 font-medium">Expense Amount</label>
                                 <input type="number" 
                                     id="amount" 
-                                    v-model=form.amount 
+                                    v-model="form.amount" 
                                     class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                             </div>
                         </div>
