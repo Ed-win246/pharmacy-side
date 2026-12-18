@@ -463,9 +463,9 @@ function downloadFile(blobData, filename){
     <!-- Delete confirmation modal -->
     <div
       v-if="showDeleteModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-md"
+      class="fixed inset-0 z-50 top-0 flex items-center justify-center bg-black/40 p-4 backdrop-md"
     >
-      <div class="w-full max-w-2xl rounded-xl bg-white shadow-xl">
+      <div class="w-full max-w-2xl rounded-xl bg-white shadow-xl max-h-[80vh]">
         <div class="p-6">
           <h2 class="text-lg font-semibold text-gray-800">Delete Product</h2>
           <p class="mt-2 text-sm text-gray-500">
